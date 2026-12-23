@@ -7,7 +7,7 @@ AI 全栈开发工程师（偏后端）实战笔试 · 倪金海
 ## 在线体验
 
 - [在线 Demo](https://ai-workbench.xiaotaozi.online)
-- 演示视频已准备（2 分 51 秒），待公开发布
+- 演示视频已准备（3 分 40 秒），待公开发布
 - [本地运行指南](#本地快速启动) · [环境变量及模式配置](docs/operation-guide.md#mock-与-live-配置)
 
 ## 笔试要求与交付索引
