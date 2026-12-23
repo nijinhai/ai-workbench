@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.sqlite3*
+.env
+frontend/node_modules/
+frontend/dist/
+
+demo-data/
+.env.*
+!.env.example
+*.pem
+*.key
+*.bak
+*.log
+*ssh_key*
