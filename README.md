@@ -7,7 +7,7 @@ AI 全栈开发工程师（偏后端）实战笔试 · 倪金海
 ## 在线体验
 
 - [在线 Demo](https://ai-workbench.xiaotaozi.online)
-- 演示视频已准备（3 分 40 秒），待公开发布
+- [演示视频 MP4（3 分 40 秒）](https://github.com/nijinhai/ai-workbench/releases/download/demo/ai-workbench-demo-complete.mp4)
 - [本地运行指南](#本地快速启动) · [环境变量及模式配置](docs/operation-guide.md#mock-与-live-配置)
 
 ## 笔试要求与交付索引
@@ -51,7 +51,7 @@ AI 全栈开发工程师（偏后端）实战笔试 · 倪金海
 
 ### 6. 建议的 Demo 展示顺序（5–7 分钟）
 
-- 演示录屏已剪辑，待公开发布
+- [真实浏览器操作录屏及发布说明](https://github.com/nijinhai/ai-workbench/releases/tag/demo)
 - [演示操作路径及时间分配](docs/operation-guide.md#演示操作路径)
 
 ### 7. 简短设计说明（最多 2 页）
