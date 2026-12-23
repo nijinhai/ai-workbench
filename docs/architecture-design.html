@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>观测台架构设计说明</title>
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;color:#203445;font-family:"WenQuanYi Zen Hei","Microsoft YaHei",sans-serif;font-size:10.5pt;line-height:1.48}
+.page{width:210mm;height:297mm;padding:13mm 16mm 12mm;position:relative;break-after:page;overflow:hidden}.page:last-child{break-after:auto}
+header{border-bottom:2px solid #168a77;padding-bottom:5px;margin-bottom:11px}h1{font-size:23pt;margin:0;color:#173c47}h2{font-size:14pt;margin:11px 0 4px;color:#116e60}h3{font-size:11pt;margin:5px 0 2px}p{margin:3px 0 6px}small,.muted{color:#526b78;font-size:9pt}.tag{font-size:9pt;color:#137867;font-weight:bold}footer{position:absolute;bottom:7mm;left:16mm;right:16mm;border-top:1px solid #cbd9dd;padding-top:3px;color:#526b78;font-size:8pt;display:flex;justify-content:space-between}
+.diagram{border:1px solid #bbd5d1;background:#f4f9f8;border-radius:7px;padding:8px;text-align:center;font-size:9pt}.row{display:flex;justify-content:center;gap:8px;align-items:center}.box{border:1px solid #a8c9c3;border-radius:4px;padding:4px 8px;background:white;min-width:70px}.arrow{color:#13816e;font-weight:bold}.line{height:15px;color:#13816e;line-height:15px}
+table{border-collapse:collapse;width:100%;font-size:9.5pt}td,th{border-bottom:1px solid #d7e2e4;text-align:left;padding:4px 6px;vertical-align:top}th{background:#edf5f3;color:#165d51}td:first-child{white-space:nowrap;font-weight:bold}
+pre{white-space:pre-wrap;font-family:monospace,"WenQuanYi Zen Hei";font-size:8.5pt;line-height:1.35;background:#f0f5f5;padding:7px 9px;border-radius:4px;margin:5px 0}
+</style></head><body>
+<section class="page"><header><div class="tag">观测台 · 架构设计说明</div><h1>系统架构与扩展设计</h1><small>当前 MVP 与每日 10 万逻辑任务的扩展方案</small></header>
+<h2>01　现有系统</h2>
+<div class="diagram">
+<div class="row"><span class="box">React 工作台</span><span class="arrow">↔</span><span class="box">FastAPI API</span><span class="arrow">↔</span><span class="box">数据访问层</span><span class="arrow">↔</span><span class="box">SQLite</span></div>
+<div class="line">↕　　　　　　　　　↕　　　　　　　　　↕</div>
+<div class="row"><span class="box">巡检 / 指标聚合</span><span class="arrow">→</span><span class="box">异常恢复派发</span><span class="arrow">→</span><span class="box">持久化队列 / Runner</span></div>
+<div class="line">　　　　　　　　　　　　　　　　↓</div>
+<div class="row"><span class="box">离线回放 Collector</span><span class="arrow">→</span><span class="box">Mock / Live 分析</span><span class="arrow">→</span><span class="box">结构与证据校验</span></div>
+<div class="line">校验结果与执行记录经数据访问层持久化</div>
+</div>
+<p>Connector 保存来源配置，采集器使用离线回放与补采样本。Runner 从 SQLite 作业表领取任务，调用分析服务并校验原文证据及来源。巡检独立检查数据，恢复派发器按需入队。单进程服务提供 API、静态页面和后台调度。</p>
+<h2>02　扩展到每日 10 万任务</h2>
+<p class="muted">以下为生产扩展设计，当前未进行该规模压测。平均约 1.16 个任务/秒，需按峰值、模型耗时和 T+2 窗口配置容量。</p>
+<table><tr><th>模块</th><th>扩展方式</th></tr>
+<tr><td>Connector</td><td>按平台维护配置、配额和限速策略，隔离渠道故障，按租户管理凭据。</td></tr>
+<tr><td>Collector</td><td>按平台分组消费，限流、退避与超时；原文存对象存储，数据库保存摘要、地址和版本。</td></tr>
+<tr><td>队列 / Runner</td><td>按业务键分区，按积压及截止时间扩容消费者。租约续期、有限重试、死信与幂等键防重复提交。</td></tr>
+<tr><td>数据库</td><td>迁至 PostgreSQL，按业务日期分区，建立租户与业务键唯一约束。事务写结果及发件箱，异步投递。</td></tr>
+<tr><td>前端查询</td><td>服务端分页、索引筛选、聚合视图及短期缓存，按租户和日期限制查询范围。</td></tr></table>
+<p>先测队列等待、模型延迟、数据库写入及查询耗时，再决定是否引入消息队列。无需预先部署 Kubernetes、搜索集群或复杂工作流平台。</p>
+<footer><span>AI 数据采集与分析工作台</span><span>1 / 2</span></footer></section>
+<section class="page"><header><div class="tag">观测台 · 架构设计说明</div><h1>可靠性与接口设计</h1></header>
+<h2>03　认证、授权与版本</h2>
+<p>生产环境由网关校验 OIDC 访问令牌的签名、受众及有效期，服务端按接口权限校验角色。租户从可信令牌获取，查询、写入和唯一键均带租户约束。采用 /api/v1 前缀，兼容性变更优先新增可选字段，破坏性变更发布新版本及弃用计划。</p>
+<p class="muted">当前 MVP 使用匿名演示会话与独立 SQLite 数据库，限制请求及 Live 额度。生产身份认证和角色授权尚未实现。</p>
+<h3>实际接口示例 · POST /api/v1/analyze</h3>
+<pre>{"task_key":"B002|ChatGPT|2026-10-10","capture_id":"CAP-0005-01"}</pre>
+<pre>{"id":"&lt;job-id&gt;","state":"queued"}</pre>
+<p class="muted">响应 ID 为示意。通过 GET /api/v1/jobs/{job_id} 查询状态。重复提交活动任务返回同一作业。</p>
+<h2>04　T+2 核对与补偿</h2>
+<p>业务键为 (asset_id, platform, business_date)。T+1 开始分析，T+2 12:00 前巡检应有任务，核对有效采集、分析、证据及快照。业务时钟可配置，租约使用真实时间。完成率以有效任务数 / 应有任务数计算；提及率与推荐率均以有效样本数为分母。</p>
+<pre>-- 生产设计示意，valid_results 按业务键去重
+SELECT e.task_key FROM expected_tasks e
+LEFT JOIN valid_results v ON v.task_key = e.task_key
+WHERE v.task_key IS NULL AND e.analysis_due_at &lt;= :deadline;</pre>
+<p>巡检保存发现与报告，不直接恢复。恢复按可用原文重新分析或使用离线补采样本。活动作业唯一索引阻止并发重复提交，事务内校验租约令牌，过期 Worker 无权写入。校验通过且持久化后才计有效完成。失败重试保留历史，已有有效结果继续参与统计。</p>
+<p>分析模型负责语义判断，后端独立校验结构、任务关联、证据原文及引用。正常重试保留尝试历史，明确重复投递或并发标记才作为重复异常。快照按原生成时间核对，修正记录保留前后值。</p>
+<h2>05　AI 辅助与验证</h2>
+<p>使用 ChatGPT 和 Codex 协同梳理业务规则、实现代码、编写测试与文档。提交者参与需求边界、产品设计、方案讨论及运行反馈判断，推动统计口径与巡检恢复职责调整。代码级检查主要由 AI 辅助完成，未进行逐行人工代码审查。</p>
+<p>已执行自动化测试、前端构建及浏览器演示验证。生产认证、真实平台采集与十万任务负载验证仍属后续工作。</p>
+<footer><span>AI 数据采集与分析工作台</span><span>2 / 2</span></footer></section></body></html>
